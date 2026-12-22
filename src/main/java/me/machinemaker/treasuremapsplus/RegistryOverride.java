@@ -28,30 +28,25 @@ import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
-import xyz.jpenilla.reflectionremapper.ReflectionRemapper;
 
 public record RegistryOverride<T>(ResourceKey<? extends Registry<T>> registryKey, ResourceKey<T> resourceKey, T value) {
 
     private static final MethodHandle TO_ID_MAP;
     private static final MethodHandle BY_VALUE_MAP;
-
     private static final MethodHandle SET_HOLDER_VALUE;
 
     static {
         try {
-            final ReflectionRemapper remapper = ReflectionRemapper.noop();
             final MethodHandles.Lookup mappedRegistryLookup = MethodHandles.privateLookupIn(MappedRegistry.class, MethodHandles.lookup());
-            TO_ID_MAP = mappedRegistryLookup.findGetter(MappedRegistry.class, remapper.remapFieldName(MappedRegistry.class, "toId"), Reference2IntMap.class);
-            BY_VALUE_MAP = mappedRegistryLookup.findGetter(MappedRegistry.class, remapper.remapFieldName(MappedRegistry.class, "byValue"), Map.class);
+            TO_ID_MAP = mappedRegistryLookup.findGetter(MappedRegistry.class, "toId", Reference2IntMap.class);
+            BY_VALUE_MAP = mappedRegistryLookup.findGetter(MappedRegistry.class, "byValue", Map.class);
 
             final MethodHandles.Lookup referenceHolderLookup = MethodHandles.privateLookupIn(Holder.Reference.class, MethodHandles.lookup());
-            SET_HOLDER_VALUE = referenceHolderLookup.findSetter(Holder.Reference.class, remapper.remapFieldName(Holder.Reference.class, "value"), Object.class);
-
+            SET_HOLDER_VALUE = referenceHolderLookup.findSetter(Holder.Reference.class, "value", Object.class);
         } catch (final Throwable ex) {
             throw new RuntimeException(ex);
         }
     }
-
 
     public void override(final RegistryAccess access) {
         final Registry<T> registry = access.lookupOrThrow(this.registryKey);

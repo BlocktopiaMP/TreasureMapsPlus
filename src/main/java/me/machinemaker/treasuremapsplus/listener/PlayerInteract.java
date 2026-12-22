@@ -21,25 +21,22 @@ package me.machinemaker.treasuremapsplus.listener;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import me.machinemaker.treasuremapsplus.TreasureMapsPlus;
 import me.machinemaker.treasuremapsplus.Utils;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.StructureTags;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.util.context.ContextKey;
+import net.minecraft.util.context.ContextKeySet;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.ElderGuardian;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.GameMode;
-import org.bukkit.Material;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -53,53 +50,108 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class PlayerInteract implements Listener {
 
+    private final TreasureMapsPlus plugin;
+    private final Set<ResourceKey<LootTable>> warnedMissingTables = ConcurrentHashMap.newKeySet();
+
+    public PlayerInteract(final TreasureMapsPlus plugin) {
+        this.plugin = plugin;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onEvent(final PlayerInteractEvent event) {
-        if (event.useItemInHand() == Event.Result.DENY || event.getHand() == EquipmentSlot.OFF_HAND) {
+        if (!event.getAction().isRightClick() || event.getHand() == EquipmentSlot.OFF_HAND) {
             return;
         }
-        if (isSpecialMap(event.getItem())) {
-            event.setUseItemInHand(Event.Result.DENY);
-            final ServerPlayer serverPlayer = Utils.getNmsPlayer(event.getPlayer());
-            final List<net.minecraft.world.item.ItemStack> randomItems = rollLootTable(event.getItem(), serverPlayer);
-            if (event.getPlayer().getGameMode() != GameMode.CREATIVE) {
-                event.getItem().setAmount(event.getItem().getAmount() - 1);
+        final @Nullable ItemStack item = event.getItem();
+        if (!isSpecialMap(item)) {
+            return;
+        }
+        if (event.getAction().isRightClick() && event.getClickedBlock() != null && event.useItemInHand() == Event.Result.DENY) {
+            return;
+        }
+
+        event.setUseItemInHand(Event.Result.DENY);
+        event.setUseInteractedBlock(Event.Result.DENY);
+
+        final ServerPlayer serverPlayer = Utils.getNmsPlayer(event.getPlayer());
+        final List<net.minecraft.world.item.ItemStack> randomItems = this.rollLootTable(item, serverPlayer);
+        if (event.getPlayer().getGameMode() != GameMode.CREATIVE) {
+            item.setAmount(item.getAmount() - 1);
+        }
+        for (final net.minecraft.world.item.ItemStack randomItem : randomItems) {
+            if (randomItem.isEmpty()) {
+                continue;
             }
-            for (final net.minecraft.world.item.ItemStack randomItem : randomItems) {
-                event.getPlayer().getWorld().dropItem(
-                    event.getPlayer().getLocation(),
-                    Utils.getBukkitStackMirror(randomItem.copy()),
-                    item1 -> item1.setPickupDelay(0)
-                );
-            }
+            event.getPlayer().getWorld().dropItem(
+                event.getPlayer().getLocation(),
+                Utils.toBukkitCopy(randomItem),
+                dropped -> dropped.setPickupDelay(0)
+            );
         }
     }
 
-    private static List<net.minecraft.world.item.ItemStack> rollLootTable(final ItemStack item, final ServerPlayer player) {
-        boolean isChest = true;
-        @Nullable ResourceKey<LootTable> lootTable = null;
+    private List<net.minecraft.world.item.ItemStack> rollLootTable(final ItemStack item, final ServerPlayer player) {
         final PersistentDataContainer pdc = item.getItemMeta().getPersistentDataContainer();
-        final @Nullable String tagKey = pdc.get(TreasureMapsPlus.MAP_STRUCTURE_TAG_KEY, PersistentDataType.STRING);
-        if (tagKey != null) {
-            final TagKey<Structure> structureTagKey = TagKey.create(Registries.STRUCTURE, ResourceLocation.parse(tagKey));
-            if (structureTagKey == StructureTags.ON_TREASURE_MAPS) {
-                lootTable = BuiltInLootTables.BURIED_TREASURE;
-            } else if (structureTagKey == StructureTags.ON_OCEAN_EXPLORER_MAPS) {
-                isChest = false;
-                lootTable = EntityType.ELDER_GUARDIAN.getDefaultLootTable().orElseThrow();
-            } else if (structureTagKey == StructureTags.ON_WOODLAND_EXPLORER_MAPS) {
-                lootTable = BuiltInLootTables.WOODLAND_MANSION;
+        final @Nullable String destinationKey = pdc.get(TreasureMapsPlus.MAP_STRUCTURE_TAG_KEY, PersistentDataType.STRING);
+        ResourceKey<LootTable> lootTableKey = this.plugin.getMapConfig().resolveLootTable(destinationKey);
+
+        LootTable table = Utils.getServer().reloadableRegistries().getLootTable(lootTableKey);
+        if (table == LootTable.EMPTY) {
+            final ResourceKey<LootTable> fallbackKey = this.plugin.getMapConfig().defaultLootTable();
+            if (!lootTableKey.equals(fallbackKey)) {
+                if (this.warnedMissingTables.add(lootTableKey)) {
+                    this.plugin.getSLF4JLogger().warn(
+                        "Loot table '{}' (for destination '{}') was not found; falling back to '{}'",
+                        lootTableKey.identifier(),
+                        destinationKey,
+                        fallbackKey.identifier()
+                    );
+                }
+                lootTableKey = fallbackKey;
+                table = Utils.getServer().reloadableRegistries().getLootTable(lootTableKey);
             }
         }
-        if (lootTable == null) {
-            lootTable = BuiltInLootTables.BURIED_TREASURE;
+
+        final LootParams params = createParamsForTable(table, player);
+        final List<net.minecraft.world.item.ItemStack> items = new ArrayList<>();
+        table.getRandomItems(params, items::add);
+        return items;
+    }
+
+    private static LootParams createParamsForTable(final LootTable table, final ServerPlayer player) {
+        final ContextKeySet paramSet = table.getParamSet();
+        if (paramSet == LootContextParamSets.ENTITY) {
+            return createEntityParams(player);
+        }
+        if (paramSet == LootContextParamSets.CHEST) {
+            return createChestParams(player);
         }
 
-        final LootParams params = isChest ? createChestParams(player) : createEntityParams(player);
-        final List<net.minecraft.world.item.ItemStack> items = new ArrayList<>();
-        Utils.getServer().reloadableRegistries().getLootTable(lootTable).getRandomItems(params, items::add);
-        return items;
-
+        final LootParams.Builder builder = new LootParams.Builder(player.level())
+            .withLuck(player.getLuck());
+        final Set<ContextKey<?>> allowed = paramSet.allowed();
+        if (allowed.contains(LootContextParams.ORIGIN)) {
+            builder.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(player.blockPosition()));
+        }
+        if (allowed.contains(LootContextParams.THIS_ENTITY)) {
+            builder.withParameter(LootContextParams.THIS_ENTITY, player);
+        }
+        if (allowed.contains(LootContextParams.TOOL)) {
+            builder.withParameter(LootContextParams.TOOL, player.getMainHandItem());
+        }
+        if (allowed.contains(LootContextParams.DAMAGE_SOURCE)) {
+            builder.withParameter(LootContextParams.DAMAGE_SOURCE, player.level().damageSources().playerAttack(player));
+        }
+        if (allowed.contains(LootContextParams.ATTACKING_ENTITY)) {
+            builder.withOptionalParameter(LootContextParams.ATTACKING_ENTITY, player);
+        }
+        if (allowed.contains(LootContextParams.DIRECT_ATTACKING_ENTITY)) {
+            builder.withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, player);
+        }
+        if (allowed.contains(LootContextParams.LAST_DAMAGE_PLAYER)) {
+            builder.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player);
+        }
+        return builder.create(paramSet);
     }
 
     private static LootParams createChestParams(final ServerPlayer player) {
@@ -111,7 +163,7 @@ public final class PlayerInteract implements Listener {
     }
 
     private static LootParams createEntityParams(final ServerPlayer player) {
-        final ElderGuardian guardian = new ElderGuardian(EntityType.ELDER_GUARDIAN, player.level());
+        final ElderGuardian guardian = new ElderGuardian(EntityTypes.ELDER_GUARDIAN, player.level());
         return new LootParams.Builder(player.level())
             .withParameter(LootContextParams.THIS_ENTITY, guardian)
             .withParameter(LootContextParams.ORIGIN, player.position())
@@ -124,6 +176,8 @@ public final class PlayerInteract implements Listener {
     }
 
     private static boolean isSpecialMap(final @Nullable ItemStack stack) {
-        return stack != null && stack.getType() == Material.MAP && stack.getItemMeta().getPersistentDataContainer().has(TreasureMapsPlus.IS_MAP, PersistentDataType.BYTE);
+        return stack != null
+            && stack.hasItemMeta()
+            && stack.getItemMeta().getPersistentDataContainer().has(TreasureMapsPlus.IS_MAP, PersistentDataType.BYTE);
     }
 }

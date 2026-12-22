@@ -1,16 +1,134 @@
 # Don't change this
-version: 1
-# bStats metrics
-metrics: true
+version: 2
+
+# If false (recommended), replaced maps still generate even when Paper's
+# world-defaults.environment.treasure-maps.enabled is set to false.
+# Any map NOT configured to be replaced below will still respect Paper's setting.
+respect-paper-treasure-maps-setting: false
 
 replace:
-  # Replace buried treasure maps in vanilla chest loot tables
+  # Replace exploration maps in loot tables (shipwrecks, ocean ruins, abandoned camps,
+  # and datapack charts/maps such as Dungeons and Taverns)
   chests: true
   villagers:
-    # Replace monument map offers from villagers
+    # Replace ocean monument map offers from cartographers
     monument: true
-    # Replace mansion map offers from villagers
-    mansion: false
+    # Replace woodland mansion map offers from cartographers
+    mansion: true
+    # Replace trial chambers map offers from cartographers
+    trial-chambers: true
+    # Replace village, swamp, and jungle explorer map offers from cartographers
+    explorer: true
+    # Replace any other/custom villager trade exploration maps (e.g. from datapacks)
+    custom: true
+
+# Fallback loot table rolled when a map's destination has no matching entry below
+# or its mapped loot table is not installed on the server.
+default-loot-table: "minecraft:chests/buried_treasure"
+
+# Mapping from exploration_map destination (structure tag "#ns:path" or structure ID "ns:path")
+# to the loot table rolled when a player right-clicks the map.
+# Keys ending with "*" act as prefix wildcards (e.g. "nova_structures:tavern_*").
+loot-tables:
+  # --- Vanilla 26.3 ---
+  "#minecraft:on_treasure_maps": "minecraft:chests/buried_treasure"
+  "minecraft:buried_treasure": "minecraft:chests/buried_treasure"
+  "#minecraft:on_ocean_monument_maps": "minecraft:entities/elder_guardian"
+  "#minecraft:on_woodland_mansion_maps": "minecraft:chests/woodland_mansion"
+  "#minecraft:on_buried_trial_chambers_maps": "minecraft:chests/trial_chambers/reward"
+  "#minecraft:on_ancient_city_maps": "minecraft:chests/ancient_city"
+  "minecraft:ancient_city": "minecraft:chests/ancient_city"
+  "#minecraft:on_mineshaft_maps": "minecraft:chests/abandoned_mineshaft"
+  "#minecraft:mineshaft": "minecraft:chests/abandoned_mineshaft"
+  "#minecraft:on_desert_pyramid_maps": "minecraft:chests/desert_pyramid"
+  "#minecraft:on_jungle_pyramid_maps": "minecraft:chests/jungle_temple"
+  "#minecraft:on_swamp_hut_maps": "minecraft:chests/simple_dungeon"
+  "#minecraft:on_ocean_ruin_warm_maps": "minecraft:chests/underwater_ruin_big"
+  "#minecraft:ocean_ruin": "minecraft:chests/underwater_ruin_big"
+  "#minecraft:on_plains_village_maps": "minecraft:chests/village/village_plains_house"
+  "#minecraft:on_desert_village_maps": "minecraft:chests/village/village_desert_house"
+  "#minecraft:on_savanna_village_maps": "minecraft:chests/village/village_savanna_house"
+  "#minecraft:on_snowy_village_maps": "minecraft:chests/village/village_snowy_house"
+  "#minecraft:on_taiga_village_maps": "minecraft:chests/village/village_taiga_house"
+  "#minecraft:village": "minecraft:chests/village/village_plains_house"
+  "#minecraft:abandoned_camp": "minecraft:chests/abandoned_camp_secret_chest"
+  "#minecraft:on_abandoned_camp_*": "minecraft:chests/abandoned_camp_secret_chest"
+  "minecraft:pillager_outpost": "minecraft:chests/pillager_outpost"
+  "minecraft:stronghold": "minecraft:chests/stronghold_library"
+  "minecraft:trail_ruins": "minecraft:chests/simple_dungeon"
+  "minecraft:end_city": "minecraft:chests/end_city_treasure"
+
+  # --- Dungeons and Taverns (nova_structures) ---
+  "#nova_structures:taverns": "nova_structures:chests/tavern/tavern_quest_chest"
+  "nova_structures:tavern_*": "nova_structures:chests/tavern/tavern_quest_chest"
+  "#nova_structures:wells": "nova_structures:chests/well_treasure"
+  "nova_structures:badlands_miner_outpost": "nova_structures:chests/badland_miner_outpost"
+  "#nova_structures:bastion_remnant": "minecraft:chests/bastion_treasure"
+  "#nova_structures:bogged_camp": "nova_structures:chests/skeleton_camp/camp_bogged"
+  "nova_structures:catacomb": "nova_structures:chests/catacomb/catacomb_generic"
+  "nova_structures:cave_chamber_colony": "nova_structures:chests/cave_chambers/cave_chamber_dungeon_vault"
+  "nova_structures:conduit_ruin": "nova_structures:chests/conduit_ruin/conduit_ruin_main"
+  "#nova_structures:small_conduit_ruins": "nova_structures:chests/conduit_ruin/conduit_ruin_small"
+  "nova_structures:creeping_crypt": "nova_structures:chests/creeping_crypt/vault_creeping"
+  "#nova_structures:small_creeping_crypt": "nova_structures:chests/small_creeping_crypt/main_loot"
+  "nova_structures:dappled_townhall": "nova_structures:chests/village/village_dappled_house"
+  "#nova_structures:dappled_witch_hut": "nova_structures:chests/witch_huts/dappled_witch_hut_chest"
+  "nova_structures:desert_ruins": "nova_structures:chests/desert_ruins/desert_ruin_main_temple"
+  "#nova_structures:desert_temple": "minecraft:chests/desert_pyramid"
+  "nova_structures:end_castle": "nova_structures:chests/end_castle/greater_loot"
+  "#nova_structures:igloos": "minecraft:chests/igloo_chest"
+  "nova_structures:illager_barracks": "nova_structures:chests/illager_barracks/tower_top"
+  "#nova_structures:illager_camp": "nova_structures:chests/illager_camp"
+  "nova_structures:illager_hideout": "nova_structures:chests/illager_hideout_tresure"
+  "nova_structures:illager_manor": "minecraft:chests/woodland_mansion"
+  "nova_structures:jungle_ruins": "nova_structures:chests/jungle_ruins/jungle_ruins_main_temple"
+  "#nova_structures:jungle_temple": "minecraft:chests/jungle_temple"
+  "nova_structures:lone_citadel": "nova_structures:chests/lone_citadel/c_vault"
+  "nova_structures:mangrove_witch_hut": "nova_structures:chests/witch_huts/mangrove_witch_hut_chest"
+  "#nova_structures:mineshafts": "minecraft:chests/abandoned_mineshaft"
+  "#nova_structures:nether_fortress": "minecraft:chests/nether_bridge"
+  "nova_structures:nether_keep": "nova_structures:chests/nether_keep/vault_keep"
+  "nova_structures:nether_port": "nova_structures:chests/nether_port/nether_port_vault"
+  "nova_structures:nether_skeleton_camp_*": "nova_structures:chests/nether_tower/nether_tower_lesser"
+  "#nova_structures:nether_skeleton_encampment_*": "nova_structures:chests/nether_tower/nether_tower_supply"
+  "nova_structures:nether_skeleton_tower_*": "nova_structures:chests/nether_skeleton_tower/skeleton_tower_chest"
+  "nova_structures:pale_residence": "nova_structures:chests/pale_residence/residence_evoker"
+  "#nova_structures:parched_camp": "nova_structures:chests/skeleton_camp/camp_parched"
+  "#nova_structures:piglin_camps": "nova_structures:chests/piglin_camp/piglin_camp_supply"
+  "nova_structures:piglin_donjon": "nova_structures:chests/piglin_donjon/vault_piglin_donjon"
+  "nova_structures:hamlet": "nova_structures:chests/hamlet/hamlet_tresure"
+  "nova_structures:piglin_outstation": "nova_structures:chests/piglin_outstation/outstation_treasure"
+  "nova_structures:ruin_town": "nova_structures:chests/ruin_loot_master"
+  "nova_structures:sealing_halls": "nova_structures:chests/sealing_halls/vault"
+  "#nova_structures:shrine": "nova_structures:chests/shrine/combat_shrine/vault"
+  "#nova_structures:shrine_v1": "nova_structures:chests/shrine/combat_treasure_1"
+  "#nova_structures:shrine_v2": "nova_structures:chests/shrine/combat_treasure_2"
+  "#nova_structures:shrine_v3": "nova_structures:chests/shrine/combat_treasure_3"
+  "#nova_structures:shrine_v4": "nova_structures:chests/shrine/combat_treasure_4"
+  "#nova_structures:shrine_v5": "nova_structures:chests/shrine/combat_treasure_5"
+  "#nova_structures:shrine_v6": "nova_structures:chests/shrine/tier_6/normal_vault"
+  "nova_structures:shrine_tower": "nova_structures:chests/shrine/shrine_tower_vault"
+  "#nova_structures:stray_camp": "nova_structures:chests/skeleton_camp/camp_stray"
+  "nova_structures:stray_fort": "nova_structures:chests/stray_fort_tresure"
+  "nova_structures:stray_outlook": "nova_structures:chests/stray_fort/stray_fort_generic"
+  "#nova_structures:surface_dungeons": "nova_structures:chests/surface_dungeon/main_loot"
+  "#nova_structures:swamp_hut": "nova_structures:chests/witch_huts/dappled_witch_hut_chest"
+  "nova_structures:toxic_lair": "nova_structures:chests/toxic_lair/toxic_vault"
+  "nova_structures:trial_dungeon": "nova_structures:chests/surface_dungeon/vault_loot"
+  "nova_structures:trident_trial_monument": "nova_structures:chests/trident_trial_monument/ttm_common_vault"
+  "nova_structures:undead_crypt": "nova_structures:chests/undead_crypts_grave"
+  "#nova_structures:small_undead_crypt": "nova_structures:chests/small_undead_crypt/main_loot"
+  "#nova_structures:village_birch": "nova_structures:chests/village/village_birch_house"
+  "#nova_structures:village_dappled": "nova_structures:chests/village/village_dappled_house"
+  "#nova_structures:village_jungle": "minecraft:chests/village/village_plains_house"
+  "#nova_structures:village_swamp": "minecraft:chests/village/village_plains_house"
+  "nova_structures:witch_villa": "nova_structures:chests/witch_villa/lab"
+
+  # --- Stellarity ---
+  "#stellarity:exploration_map/floating_treasure": "stellarity:floating_treasure"
+  "stellarity:floating_treasure": "stellarity:floating_treasure"
+  "stellarity:chapel_of_light": "stellarity:chapel/equipment"
+  "stellarity:village": "stellarity:village/center/market/explorer"
 
 # Configure messages for the plugin
 messages:
@@ -18,4 +136,4 @@ messages:
   map:
     # Configure the lore added to maps that can be used to get the treasure
     use:
-      - <green>Use to receive treasure!
+      - '<red>:rightclick: [Bot. dir.]<white> Receber tesouro'

@@ -13,18 +13,15 @@ plugins {
 }
 
 group = "me.machinemaker"
-version = "0.8.1-SNAPSHOT"
+version = "0.9.0-SNAPSHOT"
 
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
-    maven("https://s01.oss.sonatype.org/content/repositories/snapshots/")
 }
 
 dependencies {
-    paperweight.paperDevBundle(libs.versions.minecraft.map { "$it-R0.1-SNAPSHOT" })
-    implementation(libs.mirror)
-    implementation(libs.reflectionRemapper)
+    paperweight.paperDevBundle(libs.versions.paperDevBundle)
 
     testImplementation(libs.junit.api)
     testRuntimeOnly(libs.junit.engine)
@@ -32,7 +29,7 @@ dependencies {
 }
 
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
 checkstyle {
@@ -47,20 +44,19 @@ spotless {
     }
 }
 
-paperweight.reobfArtifactConfiguration = io.papermc.paperweight.userdev.ReobfArtifactConfiguration.MOJANG_PRODUCTION
-
 tasks {
     assemble {
         dependsOn(shadowJar)
     }
 
     shadowJar {
-        isEnableRelocation = true
+        archiveClassifier.set("")
+        enableAutoRelocation = true
         relocationPrefix = "me.machinemaker.treasuremapsplus.libs"
     }
 
     compileJava {
-        options.release = 21
+        options.release = 25
         options.encoding = Charsets.UTF_8.toString()
     }
 

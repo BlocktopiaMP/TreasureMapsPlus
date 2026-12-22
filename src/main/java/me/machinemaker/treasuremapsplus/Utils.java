@@ -19,38 +19,24 @@
  */
 package me.machinemaker.treasuremapsplus;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
+import java.util.List;
 import java.util.Objects;
-import me.machinemaker.mirror.paper.PaperMirror;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
-import net.minecraft.world.level.storage.loot.functions.SetCustomDataFunction;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-
-import static java.lang.invoke.MethodType.methodType;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class Utils {
-
-    private static final class Reflection {
-
-        private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
-        private static final MethodHandle CRAFT_PLAYER_GET_HANDLE;
-        private static final MethodHandle CRAFT_ITEM_STACK_AS_CRAFTBUKKIT_MIRROR;
-
-        static {
-            final Class<?> craftPlayerClass = PaperMirror.getCraftBukkitClass("entity.CraftPlayer");
-            CRAFT_PLAYER_GET_HANDLE = sneaky(() -> LOOKUP.findVirtual(craftPlayerClass, "getHandle", methodType(ServerPlayer.class)));
-            final Class<?> craftItemStackClass = PaperMirror.getCraftBukkitClass("inventory.CraftItemStack");
-            CRAFT_ITEM_STACK_AS_CRAFTBUKKIT_MIRROR = sneaky(() -> LOOKUP.findStatic(craftItemStackClass, "asCraftMirror", methodType(craftItemStackClass, net.minecraft.world.item.ItemStack.class)));
-        }
-
-        private Reflection() {
-        }
-    }
 
     private Utils() {
     }
@@ -60,16 +46,43 @@ public final class Utils {
     }
 
     public static ServerPlayer getNmsPlayer(final Player player) {
-        return (ServerPlayer) sneaky(() -> Reflection.CRAFT_PLAYER_GET_HANDLE.invoke(player));
+        return ((CraftPlayer) player).getHandle();
     }
 
-    public static ItemStack getBukkitStackMirror(final net.minecraft.world.item.ItemStack stack) {
-        return (ItemStack) sneaky(() -> Reflection.CRAFT_ITEM_STACK_AS_CRAFTBUKKIT_MIRROR.invoke(stack));
+    public static ItemStack toBukkitCopy(final net.minecraft.world.item.ItemStack stack) {
+        return CraftItemStack.asBukkitCopy(stack);
     }
 
-    @SuppressWarnings("deprecation")
-    public static LootItemFunction.Builder createSetNbtFunction(final CompoundTag tag) {
-        return SetCustomDataFunction.setCustomData(tag);
+    public static boolean isReplacedTreasureMap(final net.minecraft.world.item.ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        final @Nullable CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+        if (customData == null || !customData.contains(CraftItemStack.PDC_CUSTOM_DATA_KEY)) {
+            return false;
+        }
+        final CompoundTag pdc = customData.copyTag().getCompoundOrEmpty(CraftItemStack.PDC_CUSTOM_DATA_KEY);
+        return pdc.contains(TreasureMapsPlus.IS_MAP.asString());
+    }
+
+    public static void tagReplacedTreasureMap(
+        final net.minecraft.world.item.ItemStack stack,
+        final String destinationKey,
+        final List<Component> loreLines
+    ) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            final CompoundTag pdc = tag.getCompoundOrEmpty(CraftItemStack.PDC_CUSTOM_DATA_KEY).copy();
+            pdc.put(TreasureMapsPlus.IS_MAP.asString(), ByteTag.valueOf(true));
+            pdc.put(TreasureMapsPlus.MAP_STRUCTURE_TAG_KEY.asString(), StringTag.valueOf(destinationKey));
+            tag.put(CraftItemStack.PDC_CUSTOM_DATA_KEY, pdc);
+        });
+        if (!loreLines.isEmpty()) {
+            ItemLore lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
+            for (final Component line : loreLines) {
+                lore = lore.withLineAdded(line);
+            }
+            stack.set(DataComponents.LORE, lore);
+        }
     }
 
     public static <T, E extends Throwable> T sneaky(final CheckedSupplier<T, E> supplier) {
